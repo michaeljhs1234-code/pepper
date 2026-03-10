@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>웹 지뢰찾기</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; display: flex; flex-direction: column; align-items: center; background-color: #f0f0f0; }
+        h1 { color: #333; }
+        #game-board { 
+            display: grid; 
+            grid-template-columns: repeat(10, 30px); 
+            grid-template-rows: repeat(10, 30px); 
+            gap: 2px; 
+            background-color: #bbb; 
+            padding: 5px; 
+            border: 5px solid #888;
+        }
+        .cell {
+            width: 30px; height: 30px;
+            background-color: #ddd;
+            border: 1px solid #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; cursor: pointer; user-select: none;
+        }
+        .cell.revealed { background-color: #eee; border: 1px solid #ccc; cursor: default; }
+        .cell.mine { background-color: #ff4d4d; }
+        .cell.flag { background-color: #ffd700; }
+        #status { margin-top: 20px; font-size: 1.2rem; font-weight: bold; }
+        button { margin-top: 10px; padding: 10px 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h1>Minesweeper</h1>
+    <div id="game-board"></div>
+    <div id="status">지뢰를 조심하세요!</div>
+    <button onclick="initGame()">게임 재시작</button>
+
+    <script>
+        const size = 10;
+        const mineCount = 15;
+        let board = [];
+        let revealedCount = 0;
+        let gameOver = false;
+
+        function initGame() {
+            const boardElement = document.getElementById('game-board');
+            const statusElement = document.getElementById('status');
+            boardElement.innerHTML = '';
+            statusElement.innerText = "지뢰를 조심하세요!";
+            board = [];
+            revealedCount = 0;
+            gameOver = false;
+
+            // 보드 초기화
+            for (let r = 0; r < size; r++) {
+                board[r] = [];
+                for (let c = 0; c < size; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', () => revealCell(r, c));
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        toggleFlag(r, c);
+                    });
+                    boardElement.appendChild(cell);
+                    board[r][c] = { mine: false, revealed: false, flagged: false, element: cell };
+                }
+            }
+
+            // 지뢰 배치
+            let minesPlaced = 0;
+            while (minesPlaced < mineCount) {
+                let r = Math.floor(Math.random() * size);
+                let c = Math.floor(Math.random() * size);
+                if (!board[r][c].mine) {
+                    board[r][c].mine = true;
+                    minesPlaced++;
+                }
+            }
+        }
+
+        function revealCell(r, c) {
+            if (gameOver || board[r][c].revealed || board[r][c].flagged) return;
+
+            const cell = board[r][c];
+            cell.revealed = true;
+            cell.element.classList.add('revealed');
+
+            if (cell.mine) {
+                endGame(false);
+                return;
+            }
+
+            const minesAround = countMinesAround(r, c);
+            if (minesAround > 0) {
+                cell.element.innerText = minesAround;
+                cell.element.style.color = ['blue', 'green', 'red', 'darkblue', 'brown', 'cyan', 'black', 'grey'][minesAround - 1];
+            } else {
+                // 주변 8칸 자동 탐색
+                for (let i = -1; i <= 1; i++) {
+                    for (let j = -1; j <= 1; j++) {
+                        if (r + i >= 0 && r + i < size && c + j >= 0 && c + j < size) {
+                            revealCell(r + i, c + j);
+                        }
+                    }
+                }
+            }
+
+            revealedCount++;
+            if (revealedCount === size * size - mineCount) endGame(true);
+        }
+
+        function toggleFlag(r, c) {
+            if (gameOver || board[r][c].revealed) return;
+            board[r][c].flagged = !board[r][c].flagged;
+            board[r][c].element.classList.toggle('flag');
+            board[r][c].element.innerText = board[r][c].flagged ? '🚩' : '';
+        }
+
+        function countMinesAround(r, c) {
+            let count = 0;
+            for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                    if (r + i >= 0 && r + i < size && c + j >= 0 && c + j < size) {
+                        if (board[r + i][c + j].mine) count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        function endGame(isWin) {
+            gameOver = true;
+            const statusElement = document.getElementById('status');
+            statusElement.innerText = isWin ? "🎉 승리하셨습니다, 마스터!" : "💥 콰광! 게임 오버.";
+            
+            // 모든 지뢰 표시
+            board.forEach(row => row.forEach(cell => {
+                if (cell.mine) {
+                    cell.element.classList.add('mine');
+                    cell.element.innerText = '💣';
+                }
+            }));
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
